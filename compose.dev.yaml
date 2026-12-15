@@ -1,0 +1,56 @@
+# Development override - layered on top of compose.yaml:
+#
+#   docker compose -f compose.yaml -f compose.dev.yaml up -d
+#
+# It adds BIND MOUNTS, which suit development: the container sees files that
+# live in your project folder, so edits on the host show up immediately.
+
+services:
+  app:
+    environment:
+      # Read Thymeleaf templates from the bind mount below instead of the jar,
+      # and re-read them on every request. Edit an .html file, refresh the browser.
+      SPRING_THYMELEAF_PREFIX: file:/app/templates/
+      SPRING_THYMELEAF_CACHE: "false"
+      # Also write a log file into the ./logs bind mount.
+      LOG_DIR: /app/logs
+    volumes:
+      # Bind mount, read-only: live templates from your source tree.
+      - ./registration-app/src/main/resources/templates:/app/templates:ro
+      # Bind mount, read-write: logs you can tail from the host.
+      # On Linux the app (UID 10001) must be able to write here - see Part 9.
+      - ./logs:/app/logs
+
+  # Angular dev server with live reload on http://localhost:4201.
+  # Shows the classic bind-mount + anonymous-volume trick for node_modules.
+  web-dev:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npx ng serve --host 0.0.0.0 --poll 2000"
+    environment:
+      API_URL: http://app:8080          # read by frontend/proxy.conf.mjs
+    ports:
+      - "4201:4200"
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      # Bind mount: your Angular source. Edit on the host, the browser reloads.
+      - ./frontend:/app
+      # ANONYMOUS volume over node_modules. Without it the bind mount above would
+      # put your HOST node_modules (maybe built for macOS/Windows, maybe missing)
+      # into the Linux container. This path "wins" because it is more specific.
+      - /app/node_modules
+      # Named volume: npm's download cache, so the next start installs faster.
+      - npm-cache:/root/.npm
+    networks: [backend]
+
+  db:
+    # Log every SQL statement so you can watch the app's INSERTs.
+    command: ["postgres", "-c", "log_statement=all"]
+
+volumes:
+  npm-cache:
+    labels:
+      workshop: "docker-volumes"
+      holds: "npm-download-cache"

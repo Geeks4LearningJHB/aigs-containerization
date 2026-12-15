@@ -1,0 +1,59 @@
+<main class="card wide">
+  @if (flash(); as message) {
+    <div class="alert success" role="status">{{ message }}</div>
+  }
+
+  <div class="heading-row">
+    <h1>Registered attendees</h1>
+    <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Refresh</button>
+  </div>
+  <p class="muted">
+    Rows live in the <code>pgdata</code> volume; attachments live in the <code>uploads</code> volume.
+    Remove the containers, bring them back, and this list is still here.
+  </p>
+
+  @if (error(); as message) {
+    <div class="alert error" role="alert">{{ message }}</div>
+  } @else if (loading()) {
+    <p class="empty">Loading...</p>
+  } @else if (rows().length === 0) {
+    <p class="empty">No registrations yet.</p>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Track</th>
+            <th>Company</th>
+            <th>Attachment</th>
+            <th>Saved by</th>
+            <th>Registered</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.id) {
+            <tr>
+              <td>{{ r.id }}</td>
+              <td>{{ r.fullName }}</td>
+              <td>{{ r.email }}</td>
+              <td>{{ r.sessionTrack }}</td>
+              <td>{{ r.company ?? '-' }}</td>
+              <td>
+                @if (r.attachmentPath) {
+                  <a [href]="api.fileUrl(r.attachmentPath)" target="_blank" rel="noopener">view</a>
+                } @else {
+                  -
+                }
+              </td>
+              <td><code>{{ r.servedBy ?? '-' }}</code></td>
+              <td>{{ r.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</main>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Register - Docker Volumes Workshop</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="bar">
+    <strong>Docker Volumes Workshop</strong>
+    <nav>
+        <a th:href="@{/}" class="active">Register</a>
+        <a th:href="@{/registrations}">Attendees (<span th:text="${count}">0</span>)</a>
+    </nav>
+</header>
+
+<main class="card">
+    <h1>Register for the workshop</h1>
+    <p class="muted">Your details are saved in PostgreSQL. Any file you attach is saved to a Docker volume.</p>
+
+    <div class="alert error" th:if="${error}" th:text="${error}">Error</div>
+
+    <form th:action="@{/register}" th:object="${form}" method="post" enctype="multipart/form-data" novalidate>
+        <label>Full name *
+            <input type="text" th:field="*{fullName}" autocomplete="name" required>
+            <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></span>
+        </label>
+
+        <label>Email *
+            <input type="email" th:field="*{email}" autocomplete="email" required>
+            <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+        </label>
+
+        <div class="row">
+            <label>Phone
+                <input type="tel" th:field="*{phone}" autocomplete="tel" placeholder="+27 82 123 4567">
+                <span class="field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></span>
+            </label>
+            <label>Company
+                <input type="text" th:field="*{company}" autocomplete="organization">
+            </label>
+        </div>
+
+        <label>Session track *
+            <select th:field="*{sessionTrack}" required>
+                <option value="">Choose one...</option>
+                <option th:each="t : ${tracks}" th:value="${t}" th:text="${t}">Track</option>
+            </select>
+            <span class="field-error" th:if="${#fields.hasErrors('sessionTrack')}" th:errors="*{sessionTrack}"></span>
+        </label>
+
+        <label>CV or photo (optional, PDF/PNG/JPG, max 5 MB)
+            <input type="file" name="attachment" accept=".pdf,.png,.jpg,.jpeg">
+        </label>
+
+        <button type="submit">Register</button>
+    </form>
+</main>
+
+<footer class="muted">Served by container <code th:text="${hostname}">host</code></footer>
+</body>
+</html>

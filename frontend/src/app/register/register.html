@@ -1,0 +1,77 @@
+<main class="card">
+  <h1>Register for the workshop</h1>
+  <p class="muted">
+    Your details are saved in PostgreSQL. Any file you attach is saved to a Docker volume.
+  </p>
+
+  @if (serverError(); as message) {
+    <div class="alert error" role="alert">{{ message }}</div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>
+      Full name *
+      <input type="text" formControlName="fullName" autocomplete="name" />
+      @if (invalid('fullName')) {
+        <span class="field-error">
+          {{ form.controls.fullName.errors?.['server'] ?? 'Please enter your full name' }}
+        </span>
+      }
+    </label>
+
+    <label>
+      Email *
+      <input type="email" formControlName="email" autocomplete="email" />
+      @if (invalid('email')) {
+        <span class="field-error">
+          {{ form.controls.email.errors?.['server'] ?? 'Please enter a valid email address' }}
+        </span>
+      }
+    </label>
+
+    <div class="row">
+      <label>
+        Phone
+        <input type="tel" formControlName="phone" autocomplete="tel" placeholder="+27 82 123 4567" />
+        @if (invalid('phone')) {
+          <span class="field-error">
+            {{ form.controls.phone.errors?.['server'] ?? 'Use digits, spaces, + ( ) or -' }}
+          </span>
+        }
+      </label>
+      <label>
+        Company
+        <input type="text" formControlName="company" autocomplete="organization" />
+      </label>
+    </div>
+
+    <label>
+      Session track *
+      <select formControlName="sessionTrack">
+        <option value="">Choose one...</option>
+        @for (t of tracks(); track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+      @if (invalid('sessionTrack')) {
+        <span class="field-error">
+          {{ form.controls.sessionTrack.errors?.['server'] ?? 'Pick a session track' }}
+        </span>
+      }
+    </label>
+
+    <label>
+      CV or photo (optional, PDF/PNG/JPG, max 5 MB)
+      <input type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="onFile($event)" />
+      @if (fileError(); as message) {
+        <span class="field-error">{{ message }}</span>
+      } @else if (file(); as f) {
+        <span class="hint">{{ f.name }} ({{ (f.size / 1024).toFixed(0) }} KB)</span>
+      }
+    </label>
+
+    <button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving...' : 'Register' }}
+    </button>
+  </form>
+</main>

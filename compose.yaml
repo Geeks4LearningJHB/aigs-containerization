@@ -1,0 +1,158 @@
+# Angular frontend + Spring Boot API + PostgreSQL, used for every demo in the
+# volumes workshop.
+#
+#   docker compose up -d --build --wait       # web + app + db
+#   open http://localhost:4200                # Angular UI (nginx)
+#   open http://localhost:8080                # Spring Boot (API + server-rendered form)
+#   docker compose --profile tools up -d      # ...plus pgAdmin on :5050
+#   docker compose --profile backup run --rm backup   # pg_dump into ./backups
+#
+# Every volume is listed in the top-level "volumes:" section at the bottom.
+# Compose prefixes their names with the project name, so "pgdata" becomes
+# "regapp_pgdata" on the host (see: docker volume ls).
+
+name: regapp
+
+services:
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-registrations}
+      POSTGRES_USER: ${POSTGRES_USER:-workshop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-workshop}
+    volumes:
+      # 1) NAMED VOLUME - the database files. This is the one that must survive.
+      #    Long syntax so every field is visible; the short form is
+      #    "pgdata:/var/lib/postgresql/data".
+      - type: volume
+        source: pgdata
+        target: /var/lib/postgresql/data
+      # 2) BIND MOUNT (read-only) - SQL the image runs ONCE, only when the data
+      #    directory above is empty. Short form: "./db/init:/docker-entrypoint-initdb.d:ro"
+      - type: bind
+        source: ./db/init
+        target: /docker-entrypoint-initdb.d
+        read_only: true
+    ports:
+      - "127.0.0.1:5432:5432"   # reachable from your laptop only, for psql / DBeaver
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks: [backend]
+
+  app:
+    build:
+      context: ./registration-app
+    image: registration-app:1.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-registrations}
+      DB_USER: ${POSTGRES_USER:-workshop}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-workshop}
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    # The container's own filesystem is read-only. Only the mounts below are
+    # writable - a quick way to prove where the app actually writes.
+    read_only: true
+    volumes:
+      # 3) NAMED VOLUME - files attendees upload with the form.
+      - uploads:/app/uploads
+    tmpfs:
+      # 4) TMPFS - scratch space in RAM for Tomcat and the JVM. Gone on stop,
+      #    never touches disk. Needed because the root filesystem is read-only.
+      - /tmp:size=64m,mode=1777
+    networks: [backend]
+
+  web:
+    build:
+      context: ./frontend
+    image: registration-web:1.0
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-4200}:80"
+    # The frontend holds NO state: the built Angular files are baked into the
+    # image. So: no volumes at all, a read-only root filesystem, and tmpfs only
+    # where nginx insists on writing (its cache, its pid file, temp files).
+    read_only: true
+    tmpfs:
+      # 5) TMPFS x3 - nginx's scratch space, in RAM.
+      - /var/cache/nginx:size=16m
+      - /var/run:size=1m
+      - /tmp:size=16m
+    networks: [backend]
+
+  # ---- Optional: web UI for Postgres (docker compose --profile tools up -d) ----
+  pgadmin:
+    profiles: ["tools"]
+    image: dpage/pgadmin4:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    volumes:
+      # Named volume for pgAdmin's own settings. pgAdmin runs as UID 5050; the
+      # image's /var/lib/pgadmin is owned by 5050, and Docker copies that
+      # ownership into the empty volume on first use.
+      - pgadmin-data:/var/lib/pgadmin
+      # Single-FILE bind mount: pre-registers the "db" server in the UI.
+      - ./db/pgadmin/servers.json:/pgadmin4/servers.json:ro
+    ports:
+      - "127.0.0.1:5050:80"
+    networks: [backend]
+
+  # ---- Optional: one-shot logical backup (docker compose --profile backup run --rm backup) ----
+  backup:
+    profiles: ["backup"]
+    image: postgres:16-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-registrations}
+      PGUSER: ${POSTGRES_USER:-workshop}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-workshop}
+    volumes:
+      # Bind mount: the dump lands in ./backups on your laptop.
+      - ./backups:/backups
+    entrypoint:
+      - sh
+      - -c
+      - |
+        f=/backups/registrations-$$(date +%Y%m%d-%H%M%S).dump
+        pg_dump --format=custom --file="$$f" && echo "Wrote $$f" && ls -lh /backups
+    networks: [backend]
+
+volumes:
+  pgdata:
+    labels:
+      workshop: "docker-volumes"
+      holds: "postgres-data"
+  uploads:
+    labels:
+      workshop: "docker-volumes"
+      holds: "user-uploads"
+  pgadmin-data:
+    labels:
+      workshop: "docker-volumes"
+      holds: "pgadmin-settings"
+
+networks:
+  backend:

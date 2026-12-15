@@ -1,0 +1,56 @@
+# Every value can be overridden with an environment variable, which is how
+# compose.yaml wires the app to the database container.
+spring:
+  application:
+    name: registration-app
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/registrations}
+    username: ${DB_USER:workshop}
+    password: ${DB_PASSWORD:workshop}
+    hikari:
+      # Keep retrying for a while if Postgres is still starting up.
+      initialization-fail-timeout: 60000
+  jpa:
+    open-in-view: false
+    hibernate:
+      # The schema is owned by db/init/01-schema.sql, not by Hibernate.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  thymeleaf:
+    cache: true
+
+app:
+  # Inside the container this is /app/uploads - a named volume in compose.yaml.
+  upload-dir: ${UPLOAD_DIR:./uploads}
+
+server:
+  port: 8080
+  # Tomcat needs a writable scratch directory. With read_only: true in
+  # compose.yaml we give it a tmpfs at /tmp.
+  tomcat:
+    basedir: ${TOMCAT_BASEDIR:/tmp/tomcat}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    com.example.registration: INFO
+  # When LOG_DIR is set (compose.dev.yaml bind-mounts ./logs there) Spring
+  # also writes a log file you can tail from the host.
+  file:
+    path: ${LOG_DIR:}

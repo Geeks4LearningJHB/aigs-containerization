@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Attendees - Docker Volumes Workshop</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="bar">
+    <strong>Docker Volumes Workshop</strong>
+    <nav>
+        <a th:href="@{/}">Register</a>
+        <a th:href="@{/registrations}" class="active">Attendees (<span th:text="${#lists.size(registrations)}">0</span>)</a>
+    </nav>
+</header>
+
+<main class="card wide">
+    <div class="alert success" th:if="${success}" th:text="${success}">Saved</div>
+
+    <h1>Registered attendees</h1>
+    <p class="muted">
+        Rows live in the <code>pgdata</code> volume; attachments live in the
+        <code>uploads</code> volume at <code th:text="${uploadDir}">/app/uploads</code>.
+        Remove the containers, bring them back, and this list is still here.
+    </p>
+
+    <p th:if="${#lists.isEmpty(registrations)}" class="empty">No registrations yet.</p>
+
+    <table th:unless="${#lists.isEmpty(registrations)}">
+        <thead>
+        <tr>
+            <th>#</th><th>Name</th><th>Email</th><th>Track</th><th>Company</th>
+            <th>Attachment</th><th>Saved by</th><th>Registered</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${registrations}">
+            <td th:text="${r.id}">1</td>
+            <td th:text="${r.fullName}">Name</td>
+            <td th:text="${r.email}">email</td>
+            <td th:text="${r.sessionTrack}">track</td>
+            <td th:text="${r.company} ?: '-'">company</td>
+            <td>
+                <a th:if="${r.attachmentPath}" th:href="@{/files/{n}(n=${r.attachmentPath})}" target="_blank">view</a>
+                <span th:unless="${r.attachmentPath}">-</span>
+            </td>
+            <td><code th:text="${r.servedBy}">host</code></td>
+            <td th:text="${#temporals.format(r.createdAt, 'yyyy-MM-dd HH:mm')}">date</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+
+<footer class="muted">Served by container <code th:text="${hostname}">host</code></footer>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.env
+logs/*.log
+backups/*.dump
+backups/*.tar.gz
+registration-app/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/

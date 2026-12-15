@@ -1,0 +1,16 @@
+<header class="bar">
+  <strong>Docker Volumes Workshop</strong>
+  <nav>
+    <a routerLink="/register" routerLinkActive="active">Register</a>
+    <a routerLink="/attendees" routerLinkActive="active">
+      Attendees{{ count() !== null ? ' (' + count() + ')' : '' }}
+    </a>
+  </nav>
+</header>
+
+<router-outlet />
+
+<footer class="muted">
+  Angular frontend served by nginx &middot; API answered by container
+  <code>{{ servedBy() ?? 'unreachable' }}</code>
+</footer>

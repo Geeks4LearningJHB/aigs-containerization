@@ -1,0 +1,73 @@
+# The SAME stack with NO storage volumes - the "before" picture for the demo.
+#
+#   docker compose -f compose.no-volumes.yaml up -d --wait
+#   open http://localhost:4300        # Angular UI   (the real stack is on 4200)
+#   open http://localhost:8180        # Spring Boot  (the real stack is on 8080)
+#
+# It is its own Compose project ("regapp-novol"), with its own ports and
+# network, so it runs NEXT TO the normal stack and you can compare them live.
+# It reuses the images the normal stack built: no extra build.
+#
+# What is different:
+#   * Postgres writes its data to /var/lib/postgresql/ephemeral/pgdata, a plain
+#     folder in the container's writable layer. We must move PGDATA: the
+#     postgres image declares VOLUME /var/lib/postgresql/data, so simply
+#     deleting the "volumes:" lines would make Docker create an ANONYMOUS
+#     volume there and the data would quietly live in a volume after all.
+#   * The app saves uploads to /app/data/uploads, also in its writable layer
+#     (the image's VOLUME /app/uploads is left unused).
+#   * read_only is off for the app: with no volume, the writable layer is the
+#     only place left to write.
+#
+# Expected behaviour:
+#   docker compose -f compose.no-volumes.yaml stop / start  -> data KEPT (same containers)
+#   docker compose -f compose.no-volumes.yaml down / up     -> data GONE (new containers)
+
+name: regapp-novol
+
+services:
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-registrations}
+      POSTGRES_USER: ${POSTGRES_USER:-workshop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-workshop}
+      # Not the image's VOLUME path -> data stays in the writable layer.
+      PGDATA: /var/lib/postgresql/ephemeral/pgdata
+    volumes:
+      # Kept: schema + seed SQL. This is read-only configuration from your
+      # project folder, not storage. Without it the app has no table.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  app:
+    image: registration-app:1.0          # built by the normal stack
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-registrations}
+      DB_USER: ${POSTGRES_USER:-workshop}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-workshop}
+      # Not the image's VOLUME path -> uploads stay in the writable layer.
+      UPLOAD_DIR: /app/data/uploads
+    ports:
+      - "8180:8080"
+    # No volumes, no read_only.
+
+  web:
+    image: registration-web:1.0          # built by the normal stack
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "4300:80"
+    # The frontend never needed a volume: it is identical in both stacks.
